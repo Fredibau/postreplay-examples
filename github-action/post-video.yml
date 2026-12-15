@@ -1,0 +1,41 @@
+# Schedule a video from your repository to TikTok, Instagram Reels and YouTube Shorts.
+# Copy this file to .github/workflows/post-video.yml and node/post.mjs to scripts/post.mjs,
+# then add a repository secret POSTREPLAY_TOKEN (Settings → Secrets and variables → Actions).
+# Run it from the Actions tab: it asks for the file, the time and the caption.
+name: Post video
+on:
+  workflow_dispatch:
+    inputs:
+      file: { description: "Path to the MP4 in this repo", required: true }
+      at: { description: "When, e.g. 2026-12-20T18:00 or now", required: true }
+      timezone: { description: "IANA time zone", default: "Europe/Vienna" }
+      caption: { description: "Caption for TikTok and Instagram", default: "" }
+      title: { description: "YouTube title", required: true }
+      dry_run: { description: "Only validate", type: boolean, default: true }
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { lfs: true }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Schedule
+        env:
+          POSTREPLAY_TOKEN: ${{ secrets.POSTREPLAY_TOKEN }}
+          # Change these to your accounts (and add BRAND if your workspace has several brands).
+          TIKTOK: "@yourbrand"
+          INSTAGRAM: "@yourbrand"
+          YOUTUBE: "@yourbrand"
+          FILE: ${{ inputs.file }}
+          AT: ${{ inputs.at }}
+          TZ_NAME: ${{ inputs.timezone }}
+          CAPTION: ${{ inputs.caption }}
+          TITLE: ${{ inputs.title }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        # Inputs go through env, never straight into the script, so a caption can't inject shell commands.
+        run: >
+          node scripts/post.mjs "$FILE" --at "$AT" --timezone "$TZ_NAME" --caption "$CAPTION"
+          --tiktok "$TIKTOK" --instagram "$INSTAGRAM" --youtube "$YOUTUBE" --title "$TITLE"
+          --key "gh-${{ github.run_id }}" $DRY_RUN
